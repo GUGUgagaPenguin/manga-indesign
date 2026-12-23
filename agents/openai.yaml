@@ -1,0 +1,4 @@
+interface:
+  display_name: "漫画翻译与 InDesign 嵌字"
+  short_description: "从漫画参考图翻译并精修 InDesign 嵌字排版"
+  default_prompt: "使用本 skill，根据原图与已有 InDesign 文件完成漫画翻译、嵌字及逐页精修。"
