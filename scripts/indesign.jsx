@@ -182,6 +182,84 @@
         throw Error("Check column breaks or provide a custom frame on page " + row.page + ", ID " + t.id);
     }
 
+    function validateBubble(row, page) {
+        var q = row.bubble, b = page.bounds;
+        function positive(v) { return typeof v === "number" && isFinite(v) && v > 0; }
+        if (!positive(q.width) || !positive(q.height) || !positive(q.minSize) ||
+            !positive(row.size) || row.size < q.minSize || row.size - q.minSize > 20 ||
+            !(q.options instanceof Array) || !q.options.length || q.options.length > 8 ||
+            row.horizontal || row.rotation || row.shear || row.leading !== undefined ||
+            q.width > 2*Math.min(row.xFraction,1-row.xFraction)*(b[3]-b[1]) ||
+            q.height > 2*Math.min(row.yFraction,1-row.yFraction)*(b[2]-b[0]))
+            throw Error("Invalid bubble limits on page " + row.page);
+        for (var i=0; i<q.options.length; i++) {
+            var v = q.options[i];
+            if (typeof v !== "string" || /\r|^\n|\n$|\n\n/.test(v) ||
+                v.replace(/\n/g,"") !== row.text.replace(/[\r\n]/g,"") ||
+                /\n[，。、！？：；」』）!?]|…\n…|—\n—/.test(v))
+                throw Error("Check bubble option " + (i+1) + " on page " + row.page);
+        }
+    }
+
+    function splitsWord(v, words) {
+        var plain=v.replace(/\n/g,"");
+        for (var j=0; words && j<words.length; j++) {
+            var word=words[j];
+            if (typeof word !== "string" || !word.length) throw Error("Invalid protected word");
+            for (var at=plain.indexOf(word); at>=0; at=plain.indexOf(word,at+1)) {
+                var parts=v.split("\n"), end=0;
+                for (var k=0; k<parts.length-1; k++) {
+                    end+=parts[k].length;
+                    if (at<end && end<at+word.length) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function fitBubble(t, row, page) {
+        var q = row.bubble, pb = page.bounds, story = t.parentStory;
+        var x = pb[1]+row.xFraction*(pb[3]-pb[1]), y = pb[0]+row.yFraction*(pb[2]-pb[0]);
+        for (var size=row.size; size>=q.minSize; size-=0.5) {
+            for (var i=0; i<q.options.length; i++) {
+                var v=q.options[i], count=v.split("\n").length;
+                if (splitsWord(v,q.keep)) continue;
+                if ((1+1.2*(count-1))*size > q.width+0.01) continue;
+                t.geometricBounds=[y-q.height/2,x-q.width/2,y+q.height/2,x+q.width/2];
+                story.contents=v.replace(/\n/g,"\r");
+                var tx=story.texts[0];
+                tx.pointSize=size;
+                tx.leading=Leading.AUTO;
+                tx.autoLeading=120;
+                story.paragraphs.everyItem().justification=Justification.LEFT_ALIGN;
+                if (row.uprightPunctuation !== false) uprightPunctuation(tx);
+                story.recompose();
+                if (t.overflows || t.lines.length !== count) continue;
+                t.fit(FitOptions.FRAME_TO_CONTENT);
+                story.recompose();
+                var b=t.geometricBounds;
+                if (!t.overflows && t.lines.length === count &&
+                    b[3]-b[1]<=q.width+0.01 && b[2]-b[0]<=q.height+0.01) {
+                    // Left-aligned vertical frames can retain the entire trial height.
+                    var low=0, high=b[2]-b[0];
+                    for (var n=0; n<10 && high-low>0.2; n++) {
+                        var mid=(low+high)/2;
+                        t.geometricBounds=[b[0],b[1],b[0]+mid,b[3]];
+                        story.recompose();
+                        if (t.overflows || t.lines.length!==count) low=mid;
+                        else high=mid;
+                    }
+                    t.geometricBounds=[b[0],b[1],b[0]+high,b[3]];
+                    story.recompose();
+                    if (t.overflows || t.lines.length!==count) continue;
+                    row.text=v;
+                    return;
+                }
+            }
+        }
+        throw Error("No bubble fit on page " + row.page + ", ID " + t.id);
+    }
+
     function formatRow(row, page) {
         var template = row.templateId !== undefined ? frameById(row.templateId) : null;
         var fresh = row.action === "add" && !template;
@@ -222,7 +300,11 @@
 
         t.parentStory.paragraphs.everyItem().justification = Justification.LEFT_ALIGN;
         t.parentStory.recompose();
-        if (row.fitColumns || (fresh && !row.horizontal && row.fitColumns !== false)) {
+        if (row.bubble) {
+            if (rotation || shear || t.parentStory.storyPreferences.storyOrientation !== StoryHorizontalOrVertical.VERTICAL)
+                throw Error("Bubble requires unrotated vertical text.");
+            fitBubble(t, row, page);
+        } else if (row.fitColumns || (fresh && !row.horizontal && row.fitColumns !== false)) {
             fitColumns(t, row, page);
         } else t.fit(FitOptions.FRAME_TO_CONTENT);
         t.rotationAngle = rotation;
@@ -249,6 +331,7 @@
                 throw Error("Invalid text or position in row " + (j+1));
             }
             var fresh = row.action === "add" && row.templateId === undefined;
+            if (row.bubble) validateBubble(row, allowed[key]);
             if (fresh) {
                 var layer = row.layer && doc.layers.itemByName(row.layer);
                 if (!layer || !layer.isValid || layer.locked || !layer.visible || !row.font)
