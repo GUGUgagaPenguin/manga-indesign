@@ -24,7 +24,7 @@
 
 ## 安装方法
 
-1. 在本仓库的 Releases 页面选择 v1.0.0，下载 **manga-indesign-v1.0.0.zip**。
+1. 打开[最新正式版](https://github.com/GUGUgagaPenguin/manga-indesign/releases/latest)，下载附件中的 `manga-indesign-v版本号.zip`。
 2. 解压后确认 `manga-indesign` 文件夹中直接包含 `SKILL.md`、`agents`、`references` 和 `scripts`。
 3. 将整个文件夹复制到以下任一 Skills 目录（不存在时可新建）。
 
