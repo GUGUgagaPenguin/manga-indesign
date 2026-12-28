@@ -154,7 +154,18 @@
         text.strokeWeight = source.strokeWeight;
     }
 
-    function uprightPunctuation(text) {
+    function verticalText(value) {
+        return value.replace(/“/g,"﹃").replace(/”/g,"﹄")
+            .replace(/！？/g,"?!").replace(/？/g,"?").replace(/！/g,"!").replace(/——/g,"—");
+    }
+
+    function uprightPunctuation(text, source) {
+        // Index the composed story after collapsing each pair of em dashes.
+        var pairs = /——/g, match, removed = 0;
+        while ((match = pairs.exec(source)) !== null) {
+            text.characters[match.index - removed].verticalScale = 200;
+            removed++;
+        }
         var chars = text.characters;
         for (var i = 0; i < chars.length; i++) {
             if (!/^[!?]$/.test(chars[i].contents)) continue;
@@ -168,7 +179,7 @@
     // Only resize plain, uniform CJK frames. Verify composition after each change.
     function fitColumns(t, row, page) {
         var lines = row.text.split(/\r\n|\r|\n/), longest = 0;
-        for (var i = 0; i < lines.length; i++) longest = Math.max(longest, lines[i].length);
+        for (var i = 0; i < lines.length; i++) longest = Math.max(longest, lines[i].replace(/—/g,"——").length);
         var b = t.geometricBounds, pb = page.bounds;
         var h = longest * row.size + 1;
         var w = lines.length * (row.leading || row.size * 1.2) + 1;
@@ -196,7 +207,7 @@
             var v = q.options[i];
             if (typeof v !== "string" || /\r|^\n|\n$|\n\n/.test(v) ||
                 v.replace(/\n/g,"") !== row.text.replace(/[\r\n]/g,"") ||
-                /\n[，。、！？：；」』）!?]|…\n…|—\n—/.test(v))
+                /\n[，。、！？：；」』﹄”）!?]|[“﹃]\n|…\n…|—\n—/.test(v))
                 throw Error("Check bubble option " + (i+1) + " on page " + row.page);
         }
     }
@@ -226,13 +237,14 @@
                 if (splitsWord(v,q.keep)) continue;
                 if ((1+1.2*(count-1))*size > q.width+0.01) continue;
                 t.geometricBounds=[y-q.height/2,x-q.width/2,y+q.height/2,x+q.width/2];
+                var source=v; v=verticalText(source);
                 story.contents=v.replace(/\n/g,"\r");
                 var tx=story.texts[0];
                 tx.pointSize=size;
                 tx.leading=Leading.AUTO;
                 tx.autoLeading=120;
                 story.paragraphs.everyItem().justification=Justification.LEFT_ALIGN;
-                if (row.uprightPunctuation !== false) uprightPunctuation(tx);
+                uprightPunctuation(tx, source);
                 story.recompose();
                 if (t.overflows || t.lines.length !== count) continue;
                 t.fit(FitOptions.FRAME_TO_CONTENT);
@@ -277,6 +289,9 @@
         var shear = row.shear !== undefined ? row.shear : t.shearAngle;
         t.rotationAngle = 0;
         t.shearAngle = 0;
+        var source = row.text.replace(/\r\n/g, "\n");
+        if (t.parentStory.storyPreferences.storyOrientation === StoryHorizontalOrVertical.VERTICAL)
+            row.text = verticalText(row.text);
         t.contents = row.text.replace(/\r\n|\n/g, "\r");
 
         var text = t.parentStory.texts[0];
@@ -294,8 +309,8 @@
         if (row.horizontalScale !== undefined) text.horizontalScale = row.horizontalScale;
         if (row.verticalScale !== undefined) text.verticalScale = row.verticalScale;
         if (row.strokeWeight !== undefined) text.strokeWeight = row.strokeWeight;
-        if (row.uprightPunctuation !== false && t.parentStory.storyPreferences.storyOrientation === StoryHorizontalOrVertical.VERTICAL) {
-            uprightPunctuation(text);
+        if (t.parentStory.storyPreferences.storyOrientation === StoryHorizontalOrVertical.VERTICAL) {
+            uprightPunctuation(text, source);
         }
 
         t.parentStory.paragraphs.everyItem().justification = Justification.LEFT_ALIGN;
