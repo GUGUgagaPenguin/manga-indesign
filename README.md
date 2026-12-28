@@ -2,6 +2,8 @@
 
 面向漫画汉化和排版工作者的 Codex Skill。结合漫画原图、已修图的 Adobe InDesign 文档与译稿，辅助完成翻译、嵌字、精修和校样，输出可继续编辑的 INDD 文档。
 
+[在哔哩哔哩观看 InDesign 漫画自动嵌字演示](https://www.bilibili.com/video/BV12nSWzSEuA)
+
 ## 功能
 
 - 以现成 TXT 译稿逐页嵌字，或根据日文漫画原图翻译为简体中文并排版。
